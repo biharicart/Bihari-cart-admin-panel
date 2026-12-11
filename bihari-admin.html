@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bihari Cart — Admin Panel</title>
+<style>
+:root{color-scheme:dark;--bg:#120d0a;--sf:#1e1510;--tx:#fbeee0;--mu:#b9a08a;--bd:#3a2a1f;--pr:#ff7a1a;--ok:#22c55e;--bad:#f87171;--bl:#3b82f6}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{position:sticky;top:0;z-index:5;background:var(--sf);border-bottom:2px solid var(--pr);box-shadow:0 2px 18px rgba(255,122,26,.25);padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+header h1{font-size:1.1rem;margin:0;flex:1 1 200px}
+main{max-width:1200px;margin:0 auto;padding:16px}
+.btn{border:1px solid var(--bd);background:var(--sf);color:var(--tx);padding:8px 14px;border-radius:9px;font-weight:700;cursor:pointer;font-size:.88rem}
+.btn{transition:.18s}.btn:hover{border-color:var(--pr);color:var(--pr)}.btn.pri{background:linear-gradient(135deg,#ff9a3c,#ff6a00);color:#1a0d04;border-color:var(--pr);box-shadow:0 0 14px rgba(255,122,26,.45)}.btn.pri:hover{color:#1a0d04;filter:brightness(1.1)}.badge-auto{font-size:.75rem;font-weight:700;color:var(--pr);border:1px solid var(--pr);padding:3px 10px;border-radius:999px;text-shadow:0 0 8px rgba(255,122,26,.6)}.btn.sm{padding:5px 10px;font-size:.8rem}.btn.danger{color:var(--bad)}
+.box{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:16px;font-size:.9rem;color:var(--mu);line-height:1.6}
+.box b{color:var(--tx)}.box input{padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);width:min(100%,260px)}
+#msg{font-size:.82rem;font-weight:700;color:var(--ok)}#msg.err{color:var(--bad)}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.ac{transition:.2s;background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:9px}
+.ac:hover{border-color:var(--pr);box-shadow:0 0 16px rgba(255,122,26,.2)}.grip{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;text-align:center;padding:9px 6px;border-radius:9px;background:var(--bg);border:1px dashed var(--pr);color:var(--pr);font-weight:800;font-size:.76rem;letter-spacing:1px}
+.grip:active{cursor:grabbing}
+.ac.dragging{position:fixed;z-index:60;pointer-events:none;transition:none;margin:0;opacity:.96;transform:scale(1.03) rotate(1.5deg);box-shadow:0 14px 44px rgba(255,122,26,.55);border-color:var(--pr)}
+@keyframes landed{0%{box-shadow:0 0 0 0 rgba(255,122,26,.9)}100%{box-shadow:0 0 0 18px rgba(255,122,26,0)}}
+.ac.landed{border-color:var(--pr);animation:landed 1s ease-out}
+.slot{border:2px dashed var(--pr);border-radius:14px;background:rgba(255,122,26,.08);min-height:120px}
+body.dnd{user-select:none;-webkit-user-select:none;cursor:grabbing}
+.ac.out{border-color:#9ca3af}.ac.soon{border-color:var(--bl)}
+.ph{aspect-ratio:4/3;border-radius:10px;background:var(--bg);border:1px dashed var(--bd);display:grid;place-items:center;overflow:hidden;color:var(--mu)}
+.ph img{width:100%;height:100%;object-fit:cover}
+label{display:flex;flex-direction:column;gap:3px;font-size:.78rem;font-weight:700;color:var(--mu)}
+input:focus,textarea:focus{outline:none;border-color:var(--pr);box-shadow:0 0 0 2px rgba(255,122,26,.25)}
+input,textarea{font:inherit;font-size:.9rem;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);width:100%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.seg button{border:1px solid var(--bd);background:var(--bg);color:var(--tx);padding:7px 2px;border-radius:8px;font-weight:700;font-size:.76rem;cursor:pointer}
+.seg .on.available{background:var(--ok);color:#06210f}.seg .on.out{background:#4b5563;color:#fff}.seg .on.soon{background:var(--bl);color:#fff}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛠️ Bihari Cart — Admin Panel</h1>
+  <span class="badge-auto">● Auto-save ON</span><span id="msg"></span>
+  <button class="btn pri" data-top="add">+ New Card</button>
+  <button class="btn pri" data-top="publish">🚀 Publish Live</button>
+  <button class="btn" data-top="live">⬇ Load Live</button>
+  <button class="btn" data-top="export">⬇ products.json</button>
+  <label class="btn" style="flex-direction:row">⬆ Import<input id="imp" type="file" accept=".json" hidden></label>
+  <button class="btn danger" data-top="reset">Reset</button>
+  <a id="shoplink" class="btn" href="index.html" target="_blank" style="text-decoration:none">Shop dekhein ↗</a>
+</header>
+<main>
+  <div class="box">
+    <b>How it works:</b> edit cards below (saved in this browser) → changes are sent to your live shop repo automatically (or press <b>🚀 Publish Live</b>). First connect your shop repo in the box below. <b>⬇ products.json</b> / Import are only for manual backup.<br>
+    <label style="margin-top:8px">Owner ka WhatsApp number (country code ke saath, jaise 919876543210)<input id="wa" inputmode="numeric" placeholder="919876543210"></label>
+    <div id="stats" style="margin-top:8px"></div>
+  </div>
+  <details class="box" id="gh">
+    <summary style="cursor:pointer;font-weight:800;color:var(--pr)">🔗 Live shop connection (GitHub)</summary>
+    <p>Create a token: GitHub → Settings → Developer settings → Fine-grained tokens → <b>Only select repositories</b> (your SHOP repo) → Permissions → <b>Contents: Read and write</b>. Paste it below. It stays only in this browser — never in the file or in any repo.</p>
+    <div class="two"><label>GitHub username<input data-g="owner" placeholder="your-username"></label><label>Shop repo name<input data-g="repo" placeholder="Bihari-cart"></label></div>
+    <div class="two" style="margin-top:8px"><label>Branch<input data-g="branch" placeholder="main"></label><label>products.json path<input data-g="path" placeholder="products.json"></label></div>
+    <div class="two" style="margin-top:8px"><label>Token<input data-g="token" type="password" autocomplete="off" placeholder="github_pat_..."></label><label>Live shop URL (optional)<input data-g="site" placeholder="https://username.github.io/Bihari-cart/"></label></div>
+    <label style="flex-direction:row;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" data-g="auto" style="width:auto"> Auto-publish a few seconds after every change</label>
+  </details>
+  <datalist id="cats"></datalist>
+  <div id="list"></div>
+</main>
+<script>
+const DEFAULTS = {"updated":1,"settings":{"whatsapp":""},"products":[{"id":13,"name":"Makar Sankranti Pack","category":"Festival Pack","weight":"Festival Pack","price":599,"desc":"Chura 250g • Tilkut ×2 (1 Sugar + 1 Jaggery) • Maska ×1 • Chikki ×2 (Peanut + White Til, Peanut + Black Til) • Rawa 200g","photo":"","status":"available","qty":50},{"id":1,"name":"First Chura (Katarni Special)","category":"Chura & Grains","weight":"1 Kg Pack","price":160,"desc":"Khushboodar aur mulayam pehli kheti ka shuddh Katarni Chura — dahi-chura ke liye best.","photo":"","status":"available","qty":50},{"id":2,"name":"Gaya Special Khasta Tilkut","category":"Tilkut","weight":"500g Box","price":240,"desc":"Bhune hue safed til aur desi gud se koot kar banaya gaya kurkura khasta Tilkut.","photo":"","status":"available","qty":50},{"id":3,"name":"Maska Til Ke Laddoo","category":"Laddoo & Snacks","weight":"500g Box","price":260,"desc":"Muh mein ghul jaane waale naram Maska Til ke laddoo — shuddh gud aur til ke swaad ke saath.","photo":"","status":"available","qty":50},{"id":4,"name":"Chini & Kaju Tilkut","category":"Tilkut","weight":"500g Box","price":280,"desc":"Safed til, chini aur kaju ke tukdon se bana shahi aur halka meetha Tilkut.","photo":"","status":"available","qty":50},{"id":5,"name":"Chura Lai Laddoo","category":"Laddoo & Snacks","weight":"400g Pack","price":140,"desc":"Bhune hue chura aur desi gud se bane kurkure Bihari Chura Lai laddoo.","photo":"","status":"available","qty":50},{"id":6,"name":"Bhagalpuri Chana Sattu","category":"Chura & Grains","weight":"1 Kg Pack","price":190,"desc":"Bhune chane ka shuddh aur paushtik sattu — litti aur sharbat dono ke liye.","photo":"","status":"available","qty":50},{"id":7,"name":"Chhath Special Thekua","category":"Laddoo & Snacks","weight":"500g Box","price":180,"desc":"Gehun ke aate, gud aur desi ghee se bana kurkura Thekua — parv aur chai dono ke saath.","photo":"","status":"available","qty":50},{"id":8,"name":"Silao Ka Khaja","category":"Laddoo & Snacks","weight":"400g Box","price":220,"desc":"Parat-dar, chashni mein dooba hua Nalanda ka mashhoor Silao Khaja.","photo":"","status":"available","qty":50},{"id":9,"name":"Mithila Makhana (Fox Nuts)","category":"Chura & Grains","weight":"250g Pack","price":299,"desc":"Darbhanga ka bada size, taaza aur crunchy makhana — vrat aur snacking ke liye.","photo":"","status":"available","qty":50},{"id":10,"name":"Sattu Ke Laddoo","category":"Laddoo & Snacks","weight":"400g Box","price":210,"desc":"Bhune sattu, desi ghee aur gud se bane energy se bharpoor laddoo.","photo":"","status":"available","qty":50},{"id":11,"name":"Anarsa (Chawal Ki Mithai)","category":"Laddoo & Snacks","weight":"300g Pack","price":160,"desc":"Chawal ke aate aur gud se bana til-lipta traditional Anarsa.","photo":"","status":"available","qty":50},{"id":12,"name":"Classic Gud Tilkut","category":"Tilkut","weight":"500g Box","price":220,"desc":"Desi gud aur kaale-safed til ka asli Makar Sankranti wala Tilkut.","photo":"","status":"available","qty":50}]};
+const KEY = "bc-data", STAT = { available: "Available", out: "Out of Stock", soon: "Coming Soon" };
+let data = { updated: 0, settings: { whatsapp: "" }, products: [] };
+const $ = (s) => document.querySelector(s);
+// Two-tap confirm: first tap arms the button, second tap (within 3s) confirms. (confirm() popups can be blocked in some views)
+function twoTap(btn, label) {
+  if (btn.dataset.arm === "1") { btn.dataset.arm = ""; return true; }
+  const old = btn.innerHTML; btn.dataset.arm = "1"; btn.innerHTML = label;
+  setTimeout(() => { if (btn.isConnected) { btn.dataset.arm = ""; btn.innerHTML = old; } }, 3000);
+  return false;
+}
+const esc = (v) => String(v == null ? "" : v).replace(/[&"<>]/g, (c) => ({ "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;" }[c]));
+let t;
+function flash(m, bad) { const e = $("#msg"); e.textContent = m; e.className = bad ? "err" : ""; clearTimeout(t); t = setTimeout(() => (e.textContent = ""), 3500); }
+let pt;
+function save(skip) {
+  data.updated = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(data)); flash("Saved ✓"); if (!skip && gh.auto && ghReady()) { clearTimeout(pt); pt = setTimeout(() => publish(), 4000); } }
+  catch (e) { flash("Save nahi hua — photos bahut bhaari hain, chhoti photo lagayein", true); }
+}
+let st, pend = false; const saveSoon = () => { pend = true; clearTimeout(st); st = setTimeout(() => { pend = false; save(); }, 400); };
+addEventListener("pagehide", () => { if (pend) save(); });
+
+function card(p, i) {
+  return `<div class="ac ${p.status}" data-i="${i}">
+  <div class="grip" title="Drag & Drop">⠿ &nbsp; Drag &amp; Drop &nbsp; ⠿</div>
+  <div class="ph">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : "📷 No photo"}</div>
+  <div class="row"><label class="btn sm" style="flex-direction:row">Add Photo<input type="file" accept="image/*" hidden data-act="photo"></label>
+  ${p.photo ? `<button class="btn sm" data-act="rmphoto">Remove Photo</button>` : ""}</div>
+  <label>Name<input data-f="name" value="${esc(p.name)}"></label>
+  <div class="two"><label>Category<input data-f="category" list="cats" value="${esc(p.category)}"></label>
+  <label>Weight / Size<input data-f="weight" value="${esc(p.weight)}"></label></div>
+  <div class="two"><label>Price (₹)<input type="number" min="0" data-f="price" value="${esc(p.price)}"></label>
+  <label>Quantity (stock)<input type="number" min="0" data-f="qty" value="${esc(p.qty)}"></label></div>
+  <label>Description<textarea rows="3" data-f="desc">${esc(p.desc)}</textarea></label>
+  <div class="seg">${Object.keys(STAT).map((k) => `<button data-act="status" data-v="${k}" class="${p.status === k ? "on " + k : ""}">${STAT[k]}</button>`).join("")}</div>
+  <div class="row"><button class="btn sm danger" data-act="del" style="margin-left:auto">🗑 Delete</button></div>
+</div>`;
+}
+function render() {
+  $("#list").innerHTML = data.products.map(card).join("") || `<p>No cards yet. Press "+ New Card".</p>`;
+  $("#cats").innerHTML = [...new Set(data.products.map((p) => p.category))].map((c) => `<option value="${esc(c)}">`).join("");
+  const c = (k) => data.products.filter((p) => p.status === k).length;
+  $("#stats").innerHTML = `<b>${data.products.length}</b> cards • ${c("available")} available • ${c("out")} out of stock • ${c("soon")} coming soon`;
+  $("#wa").value = data.settings.whatsapp || "";
+}
+function resize(file) {
+  return new Promise((ok, no) => {
+    const r = new FileReader();
+    r.onload = () => { const im = new Image(); im.onload = () => {
+      const k = Math.min(1, 700 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      ok(c.toDataURL("image/jpeg", 0.78)); }; im.onerror = no; im.src = r.result; };
+    r.onerror = no; r.readAsDataURL(file);
+  });
+}
+const L = $("#list");
+L.addEventListener("input", (e) => {
+  const f = e.target.dataset.f; if (!f) return;
+  const p = data.products[e.target.closest(".ac").dataset.i];
+  p[f] = f === "price" || f === "qty" ? Math.max(0, Number(e.target.value) || 0) : e.target.value;
+  saveSoon();
+});
+L.addEventListener("change", async (e) => {
+  if (e.target.dataset.act !== "photo" || !e.target.files[0]) return;
+  try { data.products[e.target.closest(".ac").dataset.i].photo = await resize(e.target.files[0]); save(); render(); }
+  catch (err) { flash("Photo load nahi hui", true); }
+});
+L.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-act]"); if (!b) return;
+  const i = +b.closest(".ac").dataset.i, a = b.dataset.act, P = data.products;
+  if (a === "status") P[i].status = b.dataset.v;
+  else if (a === "rmphoto") P[i].photo = "";
+  else if (a === "del") { if (!twoTap(b, "Tap again to delete")) return; P.splice(i, 1); }
+  else return;
+  save(); render();
+});
+/* ---- Drag & drop reorder (touch + mouse) ---- */
+let drag = null;
+function flip(els, move) {
+  const first = new Map(els.map((n) => [n, n.getBoundingClientRect()]));
+  move();
+  els.forEach((n) => {
+    const a = first.get(n), b = n.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+    if (!dx && !dy) return;
+    n.style.transition = "none"; n.style.transform = `translate(${dx}px,${dy}px)`; n.getBoundingClientRect();
+    n.style.transition = "transform .26s cubic-bezier(.2,.8,.2,1)"; n.style.transform = "";
+    setTimeout(() => { n.style.transition = ""; }, 300);
+  });
+}
+function over() {
+  if (!drag || Date.now() < drag.lock) return;
+  const el = document.elementFromPoint(drag.x, drag.y);
+  const t = el && el.closest(".ac:not(.dragging)");
+  if (!t) return;
+  const k = [...L.children];
+  flip(k.filter((n) => n !== drag.c), () => (k.indexOf(drag.slot) < k.indexOf(t) ? t.after(drag.slot) : t.before(drag.slot)));
+  drag.lock = Date.now() + 280;
+}
+L.addEventListener("pointerdown", (e) => {
+  const g = e.target.closest(".grip"); if (!g || (e.pointerType === "mouse" && e.button !== 0)) return;
+  e.preventDefault();
+  const c = g.closest(".ac"), r = c.getBoundingClientRect(), slot = document.createElement("div");
+  slot.className = "slot"; slot.style.height = r.height + "px"; c.before(slot);
+  Object.assign(c.style, { width: r.width + "px", height: r.height + "px", left: r.left + "px", top: r.top + "px" });
+  c.classList.add("dragging"); document.body.classList.add("dnd");
+  drag = { c, slot, lock: 0, id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY };
+  try { g.setPointerCapture(e.pointerId); } catch (x) {}
+  drag.t = setInterval(() => { if (drag.y < 80) scrollBy(0, -14); else if (drag.y > innerHeight - 80) scrollBy(0, 14); over(); }, 30);
+});
+document.addEventListener("pointermove", (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  drag.x = e.clientX; drag.y = e.clientY;
+  drag.c.style.left = e.clientX - drag.dx + "px"; drag.c.style.top = e.clientY - drag.dy + "px";
+  over();
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  clearInterval(drag.t);
+  const order = [], from = +drag.c.dataset.i, fr = drag.c.getBoundingClientRect();
+  [...L.children].forEach((n) => { if (n === drag.slot) order.push(drag.c.dataset.i); else if (n.classList.contains("ac") && n !== drag.c) order.push(n.dataset.i); });
+  const to = order.indexOf(String(from));
+  data.products = order.map((i) => data.products[i]);
+  drag = null; document.body.classList.remove("dnd");
+  save(); render();
+  const el = L.children[to];
+  if (el) {
+    const b = el.getBoundingClientRect();
+    el.style.transition = "none"; el.style.transform = `translate(${fr.left - b.left}px,${fr.top - b.top}px) scale(1.03)`; el.getBoundingClientRect();
+    el.style.transition = "transform .3s cubic-bezier(.2,.9,.3,1.2)"; el.style.transform = "";
+    el.classList.add("landed"); setTimeout(() => { el.style.transition = ""; el.classList.remove("landed"); }, 1200);
+  }
+  if (to !== from) flash(`Moved: position ${from + 1} → ${to + 1}`);
+}
+document.addEventListener("pointerup", endDrag);
+document.addEventListener("pointercancel", endDrag);
+
+document.addEventListener("click", (e) => {
+  const a = e.target.dataset.top; if (!a) return;
+  if (a === "add") {
+    data.products.unshift({ id: Math.max(0, ...data.products.map((p) => p.id)) + 1, name: "New Product", category: "Laddoo & Snacks", weight: "", price: 0, qty: 10, desc: "", photo: "", status: "available" });
+    save(); render(); scrollTo({ top: 0, behavior: "smooth" });
+  } else if (a === "publish") { publish();
+  } else if (a === "live") { loadLive();
+  } else if (a === "export") {
+    data.updated = Date.now();
+    const l = document.createElement("a");
+    l.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+    l.download = "products.json"; l.click(); save();
+  } else if (a === "reset") {
+    if (twoTap(e.target, "Tap again to reset")) { data = JSON.parse(JSON.stringify(DEFAULTS)); save(); render(); }
+  }
+});
+$("#imp").addEventListener("change", (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then((x) => { const d = JSON.parse(x); if (!Array.isArray(d.products)) throw 0;
+    d.products = d.products.map((p, i) => ({ id: i + 1, name: "", category: "", weight: "", price: 0, qty: 0, desc: "", photo: "", status: "available", ...p }));
+    data = { updated: 0, settings: { whatsapp: "" }, ...d }; data.settings = data.settings || {}; save(); render(); })
+   .catch(() => flash("File sahi nahi hai", true));
+  e.target.value = "";
+});
+$("#wa").addEventListener("input", (e) => { data.settings.whatsapp = e.target.value.replace(/\D/g, ""); saveSoon(); });
+
+/* ---- GitHub live connection ---- */
+const GH_KEY = "bc-gh";
+let gh = { owner: "biharicart", repo: "Bihari-cart", branch: "main", path: "products.json", token: "", site: "https://biharicart.github.io/Bihari-cart/", auto: true };
+try { Object.assign(gh, JSON.parse(localStorage.getItem(GH_KEY) || "{}")); } catch (e) {}
+const ghReady = () => gh.owner && gh.repo && gh.token;
+const ghUrl = () => `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/${(gh.path || "products.json").split("/").map(encodeURIComponent).join("/")}`;
+const ghHead = (raw) => { const h = { Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json" }; if (gh.token) h.Authorization = "Bearer " + gh.token; return h; };
+const ghRef = () => "?ref=" + encodeURIComponent(gh.branch || "main");
+function b64(str) { const b = new TextEncoder().encode(str); let o = ""; for (let i = 0; i < b.length; i += 0x8000) o += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(o); }
+async function publish() {
+  if (!ghReady()) { flash("Fill the live shop connection first (token needed)", true); $("#gh").open = true; return; }
+  flash("Publishing…");
+  try {
+    for (let n = 0; n < 2; n++) {
+      const g = await fetch(ghUrl() + ghRef(), { headers: ghHead(false) });
+      let sha; if (g.ok) sha = (await g.json()).sha; else if (g.status !== 404) throw new Error("GitHub " + g.status + " — check username, repo name and token");
+      const r = await fetch(ghUrl(), { method: "PUT", headers: { ...ghHead(false), "Content-Type": "application/json" },
+        body: JSON.stringify({ message: "Update products from admin panel", content: b64(JSON.stringify(data)), branch: gh.branch || "main", ...(sha ? { sha } : {}) }) });
+      if (r.ok) { flash("Published ✓ — live in about 1 minute"); return; }
+      if (r.status !== 409 && r.status !== 422) throw new Error("GitHub " + r.status + " — token needs Contents: Read and write");
+    }
+    throw new Error("Conflict — press Publish again");
+  } catch (e) { flash(e.message || "Publish failed", true); }
+}
+async function loadLive(silent) {
+  if (!gh.owner || !gh.repo) { if (!silent) { flash("Fill the live shop connection first", true); $("#gh").open = true; } return; }
+  try {
+    const r = await fetch(ghUrl() + ghRef() + "&t=" + Date.now(), { headers: ghHead(true) });
+    const d = await r.json(); if (!r.ok || !Array.isArray(d.products)) throw 0;
+    d.products = d.products.map((p, i) => ({ id: i + 1, name: "", category: "", weight: "", price: 0, qty: 0, desc: "", photo: "", status: "available", ...p }));
+    data = { updated: 0, settings: { whatsapp: "" }, ...d }; data.settings = data.settings || {};
+    save(true); render(); flash("Loaded live data ✓");
+  } catch (e) { if (!silent) flash("Could not load live data — check connection details", true); }
+}
+function ghFill() {
+  document.querySelectorAll("[data-g]").forEach((el) => { const v = gh[el.dataset.g]; if (el.type === "checkbox") el.checked = !!v; else el.value = v || ""; });
+  $("#shoplink").href = gh.site || "index.html";
+}
+$("#gh").addEventListener("input", (e) => {
+  const k = e.target.dataset.g; if (!k) return;
+  gh[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value.trim();
+  try { localStorage.setItem(GH_KEY, JSON.stringify(gh)); } catch (x) {}
+  $("#shoplink").href = gh.site || "index.html";
+});
+
+(async function init() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+  const hadLocal = !!d;
+  if (!d) { try { const r = await fetch("products.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) d = await r.json(); } catch (e) {} }
+  data = d && Array.isArray(d.products) ? { settings: { whatsapp: "" }, ...d } : JSON.parse(JSON.stringify(DEFAULTS));
+  data.settings = data.settings || {};
+  render(); ghFill();
+  if (!hadLocal) loadLive(true);
+})();
+</script>
+</body>
+</html>
